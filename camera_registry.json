@@ -15,7 +15,7 @@
       "longitude": 88.761853,
       "z": 0.0
     },
-    "active": false,
+    "active": true,
     "is_public": true,
     "approved_for_public": true,
     "show_heatmap": false,

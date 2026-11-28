@@ -95,6 +95,36 @@ The Vigilo Edge Server runs **YOLO26m** (21.8M parameters / 75.0 GFLOPs per fram
 
 ---
 
+### 📊 Simultaneous Camera Streams & Capacity Sizing Guide
+
+The number of concurrent streams the edge server can process simultaneously depends on whether the system runs on pure CPU, dedicated NVIDIA GPU, or specialized Jetson edge modules:
+
+| Hardware Tier | Example Hardware | Simultaneous Camera Ingestion (Full AI @ 15–20 FPS) | Simultaneous Camera Ingestion (Full AI @ 25–30 FPS) | Stride 2 Optimized (Alternate Frame AI) | Concurrent Client Viewers (Local Direct MJPEG) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Tier 1: Entry / CPU-Only** | Intel Core i5-11400 / AMD Ryzen 5 5600 (No GPU) | **1–2 Cameras** | **1 Camera** | **2–3 Cameras** | **5–10 Viewers** |
+| **Tier 2: Entry GPU / Edge Unit** | NVIDIA GTX 1650 / RTX 3050 (4GB–6GB) or Jetson Orin Nano (8GB) | **3–4 Cameras** | **2–3 Cameras** | **4–6 Cameras** | **15–25 Viewers** |
+| **Tier 3: Mid-Range GPU (Standard Station)** | NVIDIA RTX 3060 / RTX 4060 (8GB–12GB) or Jetson Orin NX (16GB) | **6–8 Cameras** | **4–6 Cameras** | **8–12 Cameras** | **30–50 Viewers** |
+| **Tier 4: High-End Production Rig** | NVIDIA RTX 4070 / RTX 4080 (12GB–16GB) or Jetson AGX Orin (32GB) | **12–16 Cameras** | **8–12 Cameras** | **16–24 Cameras** | **50–100+ Viewers** |
+| **Tier 5: Multi-GPU Enterprise Server** | 2x RTX 4090 / NVIDIA RTX A5000 / A6000 (24GB+ VRAM) | **24–32+ Cameras** | **16–24 Cameras** | **32–48+ Cameras** | **100+ Viewers** *(or offloaded to Geo Server)* |
+
+#### Sizing & Resource Calculation Rules:
+1. **GPU VRAM Sizing**:
+   - Base footprint (YOLO26m + Random Forest model in PyTorch/CUDA): **~1.2 GB VRAM**.
+   - Per-camera video buffer and decoding context: **~350 MB – 500 MB VRAM** at 720p.
+   - Formula: `Estimated VRAM (GB) = 1.2 + (Number of Simultaneous Cameras * 0.45)`.
+   - *Example: 8 simultaneous cameras on an 8GB RTX 4060 will consume `1.2 + (8 * 0.45) = 4.8 GB VRAM`, safely within the 8GB limit.*
+
+2. **Network Bandwidth per Camera Stream**:
+   - 720p @ 15 FPS: **~1.2 – 2.0 Mbps** upload per active stream.
+   - 720p @ 25–30 FPS: **~2.5 – 3.8 Mbps** upload per active stream.
+   - 1080p @ 25 FPS: **~4.5 – 7.0 Mbps** upload per active stream.
+
+3. **Cloud Offload via Vigilo Geo Server**:
+   - When the edge server is connected to the central **Vigilo Cloud Geo Server** (`vigilo-geo-server`), the edge server only uploads **a single stream per active camera** over the reverse WebSocket tunnel (`/ws/edge`).
+   - The Cloud Geo Server handles the fan-out to hundreds of passenger web and mobile clients simultaneously, completely shielding the local edge server from client bandwidth bottlenecks.
+
+---
+
 ### ⚙️ Performance Tuning & Optimization Guidelines
 
 1. **GPU Acceleration (CUDA / TensorRT)**:
